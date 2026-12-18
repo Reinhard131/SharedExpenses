@@ -1,0 +1,23 @@
+<!-- public/login.html -->
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Login — KasGrup</title>
+  <link rel="stylesheet" href="/css/global.css" />
+  <link rel="stylesheet" href="/css/components.css" />
+</head>
+<body style="display:grid;place-items:center;min-height:100vh;padding:16px">
+  <form class="card" id="loginForm" style="width:100%;max-width:380px">
+    <div class="brand" style="padding:0 0 12px">KasGrup IDR</div>
+    <div id="notice"></div>
+    <label>Nama Anggota</label>
+    <input id="memberName" required placeholder="Alex" style="margin-bottom:12px" />
+    <label>PIN Pribadi</label>
+    <input id="pin" type="password" required placeholder="••••••" style="margin-bottom:16px" />
+    <button class="btn btn-primary" style="width:100%" type="submit">Masuk</button>
+  </form>
+  <script type="module" src="/js/financial-summary.js"></script>
+</body>
+</html>

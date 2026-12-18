@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Kontrol Akuntansi — KasGrup</title>
+  <link rel="stylesheet" href="/css/global.css" />
+  <link rel="stylesheet" href="/css/components.css" />
+  <link rel="stylesheet" href="/css/dashboard.css" />
+  <link rel="stylesheet" href="/css/responsive.css" />
+</head>
+<body>
+  <div id="app" class="app-shell"></div>
+
+  <script type="module">
+    import { apiFetch, formatDateID, formatIDR, renderShell, showNotice } from '/js/api.js';
+    import { guardSession } from '/js/auth.js';
+
+    renderShell('accounting', 'Kontrol Akuntansi & Rekonsiliasi');
+    await guardSession();
+
+    function statusBadge(status) {
+      if (status === 'PASS') return '<span class="badge badge-pass">PASS</span>';
+      if (status === 'WARNING') return '<span class="badge badge-warn">WARNING</span>';
+      return '<span class="badge badge-fail">FAILED</span>';
+    }
+
+    async function loadAccountingControl() {
+      const pageBody = document.getElementById('pageBody');
+      pageBody.innerHTML = '<div class="card"><p class="muted" style="margin:0">Menjalankan validasi rekonsiliasi dan memuat buku besar...</p></div>';
+
+      try {
+        const [report, ledgerData] = await Promise.all([
+          apiFetch('/api/accounting/reconciliation'),
+          apiFetch('/api/accounting/ledger')
+        ]);
+        if (!report || !ledgerData) return;
+
+        const s = report.summary;
+        const entries = ledgerData.entries || [];
+
+        pageBody.innerHTML = `
+          <div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+            <div>
+              <div class="kpi-label">Status Rekonsiliasi Keseluruhan</div>
+              <div style="margin-top:6px;display:flex;align-items:center;gap:10px">
+                ${statusBadge(report.overallStatus)}
+                <span class="muted">Selisih Saldo Grup: <strong>${formatIDR(s.groupBalanceDiff)}</strong></span>
+              </div>
+            </div>
+            <button class="btn btn-primary" id="refreshBtn" type="button">Jalankan Ulang Validasi</button>
+          </div>
+
+          <div class="grid-3">
+            <div class="card">
+              <div class="kpi-label">Transaksi Tervalidasi</div>
+              <div class="kpi-value">${s.totalTransactionsValidated}</div>
+              <div class="muted" style="margin-top:4px">Pengecualian: ${s.exceptionsCount} · Peringatan: ${s.warningsCount}</div>
+            </div>
+            <div class="card">
+              <div class="kpi-label">Total Debit Jurnal</div>
+              <div class="kpi-value">${formatIDR(s.totalDebits)}</div>
+              <div class="muted" style="margin-top:4px">${s.totalJournalEntries} baris jurnal</div>
+            </div>
+            <div class="card">
+              <div class="kpi-label">Total Kredit Jurnal</div>
+              <div class="kpi-value">${formatIDR(s.totalCredits)}</div>
+              <div class="muted" style="margin-top:4px">Selisih Piutang-Hutang: ${formatIDR(s.settlementDiff)}</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3 style="margin-top:0">8 Pemeriksaan Otomatis</h3>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Pemeriksaan</th>
+                    <th>Status</th>
+                    <th>Jumlah / Nilai</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${(report.checks || []).map((c) => `
+                    <tr>
+                      <td>${c.name}</td>
+                      <td>${statusBadge(c.status)}</td>
+                      <td>${c.count}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <h3 style="margin-top:0">Pengecualian (Exceptions)</h3>
+              ${(report.exceptions || []).length
+                ? report.exceptions.map((e) => `<div class="split-row"><span class="neg">${e.check}</span><span>${e.detail}</span></div>`).join('')
+                : '<p class="muted" style="margin:0">Tidak ada pengecualian finansial.</p>'}
+            </div>
+            <div class="card">
+              <h3 style="margin-top:0">Peringatan (Warnings)</h3>
+              ${(report.warnings || []).length
+                ? report.warnings.map((w) => `<div class="split-row"><span class="warn">${w.check}</span><span>${w.detail}</span></div>`).join('')
+                : '<p class="muted" style="margin:0">Tidak ada peringatan duplikasi.</p>'}
+            </div>
+          </div>
+
+          <div class="card">
+            <h3 style="margin-top:0">Buku Besar (Journal Entries — 200 Terakhir)</h3>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Waktu</th>
+                    <th>Jenis</th>
+                    <th>Akun</th>
+                    <th>Anggota</th>
+                    <th>Deskripsi</th>
+                    <th>Debit</th>
+                    <th>Kredit</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${entries.length ? entries.map((je) => `
+                    <tr>
+                      <td>${formatDateID(je.created_at)}</td>
+                      <td><span class="badge">${je.entry_kind}</span></td>
+                      <td>${je.account_code} · ${je.account_name}</td>
+                      <td>${je.member_name || '-'}</td>
+                      <td>${je.description}</td>
+                      <td>${je.debit_amount > 0 ? formatIDR(je.debit_amount) : '-'}</td>
+                      <td>${je.credit_amount > 0 ? formatIDR(je.credit_amount) : '-'}</td>
+                    </tr>
+                  `).join('') : '<tr><td colspan="7" class="muted">Belum ada entri jurnal.</td></tr>'}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+
+        document.getElementById('refreshBtn')?.addEventListener('click', loadAccountingControl);
+      } catch (err) {
+        showNotice(err.message, true);
+      }
+    }
+
+    await loadAccountingControl();
+  </script>
+</body>
+</html>

@@ -1,0 +1,3 @@
+/* dashboard.css */
+.priority-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; }
+.split-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border); }
